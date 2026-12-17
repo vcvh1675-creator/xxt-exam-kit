@@ -1,31 +1,35 @@
-﻿#!/usr/bin/env pwsh
+#!/usr/bin/env pwsh
 <#
 .SYNOPSIS
-    把 Microsoft Edge 以「可 CDP 调试」方式启动。
+    Start Microsoft Edge with the Chrome DevTools Protocol (CDP) port enabled.
 
 .DESCRIPTION
-    Edge/Chrome 禁止在默认配置目录开启 --remote-debugging-port。
-    做法：给真实 User Data 目录建一个 NTFS 目录联接（junction），
-    再用联接路径作为 --user-data-dir 启动 —— 登录态、Cookie、扩展全部保留。
+    Edge/Chrome refuse to open --remote-debugging-port on the default profile directory.
+    Workaround: create an NTFS directory junction pointing at the real "User Data" folder
+    and launch with the junction path as --user-data-dir. Login state, cookies and
+    extensions are preserved because it is the same underlying directory.
+    This script is ASCII-only on purpose so it also runs under Windows PowerShell 5.1.
 
 .PARAMETER LinkDir
-    联接目录，默认 "$env:LOCALAPPDATA\edge-cdp-link"。不要指向默认的 User Data 本身。
+    Junction directory. Default: "$env:LOCALAPPDATA\edge-cdp-link".
+    Must NOT be the default User Data directory itself.
 
 .PARAMETER Port
-    调试端口，默认 9222。
+    Debug port. Default 9222.
 
 .PARAMETER ProfileDir
-    Profile 名，默认 Default。
+    Profile directory name. Default "Default".
 
 .PARAMETER EdgePath
-    msedge.exe 路径，默认自动探测。
+    Path to msedge.exe. Auto-detected when omitted.
 
 .PARAMETER NoKill
-    不关闭已运行的 Edge（此时若已有实例占用同一 profile，会复用旧实例导致端口不监听）。
+    Do not close a running Edge. Note: if an existing non-debug instance already owns the
+    profile, the new process will hand off to it and the port will NOT be listening.
 
 .EXAMPLE
-    pwsh -File edge-cdp.ps1
-    pwsh -File edge-cdp.ps1 -Port 9222 -LinkDir D:\edge_link
+    powershell -ExecutionPolicy Bypass -File .\edge-cdp.ps1
+    powershell -ExecutionPolicy Bypass -File .\edge-cdp.ps1 -Port 9223 -LinkDir D:\edge_link
 #>
 param(
   [string]$LinkDir = "$env:LOCALAPPDATA\edge-cdp-link",
@@ -44,20 +48,20 @@ if (-not $EdgePath) {
   )
   $EdgePath = $cands | Where-Object { Test-Path $_ } | Select-Object -First 1
 }
-if (-not $EdgePath -or -not (Test-Path $EdgePath)) { Write-Output "找不到 msedge.exe，请用 -EdgePath 指定"; exit 1 }
+if (-not $EdgePath -or -not (Test-Path $EdgePath)) { Write-Output "msedge.exe not found; pass -EdgePath"; exit 1 }
 
 $real = Join-Path $env:LOCALAPPDATA "Microsoft\Edge\User Data"
-if (-not (Test-Path "$real\Local State")) { Write-Output "找不到 Edge 用户数据：$real"; exit 1 }
+if (-not (Test-Path "$real\Local State")) { Write-Output "Edge User Data not found: $real"; exit 1 }
 
-# 1) 目录联接（不存在才建）
+# 1) Create the directory junction if needed
 if (-not (Test-Path "$LinkDir\Local State")) {
   New-Item -ItemType Directory -Force -Path (Split-Path $LinkDir) | Out-Null
   if (Test-Path $LinkDir) { cmd /c rmdir "$LinkDir" | Out-Null }
   cmd /c mklink /J "$LinkDir" "$real" | Out-Null
 }
-if (-not (Test-Path "$LinkDir\Local State")) { Write-Output "联接创建失败：$LinkDir"; exit 1 }
+if (-not (Test-Path "$LinkDir\Local State")) { Write-Output "Failed to create junction: $LinkDir"; exit 1 }
 
-# 2) 关闭现有 Edge（先优雅，再强杀）
+# 2) Close running Edge (graceful first, then force)
 if (-not $NoKill) {
   Get-Process msedge -ErrorAction SilentlyContinue | Where-Object { $_.MainWindowHandle -ne 0 } | ForEach-Object { $_.CloseMainWindow() | Out-Null }
   for ($i = 0; $i -lt 10; $i++) { Start-Sleep -Milliseconds 700; if (-not (Get-Process msedge -ErrorAction SilentlyContinue)) { break } }
@@ -65,10 +69,10 @@ if (-not $NoKill) {
   if ($left) { $left | Stop-Process -Force -ErrorAction SilentlyContinue; Start-Sleep -Seconds 3 }
 }
 
-# 3) 带调试端口启动
+# 3) Launch with the debug port (restores the previous session's tabs)
 Start-Process $EdgePath -ArgumentList "--remote-debugging-port=$Port", "--user-data-dir=$LinkDir", "--profile-directory=$ProfileDir", '--restore-last-session', '--no-first-run', '--no-default-browser-check'
 Start-Sleep -Seconds 10
 
-# 4) 校验
+# 4) Verify
 $node = if ($env:DSH_NODE) { $env:DSH_NODE } else { "node" }
 & $node -e "fetch('http://127.0.0.1:$Port/json/version').then(r=>r.json()).then(j=>console.log('CDP OK', j.Browser)).catch(e=>console.log('CDP DOWN', e.message))"
