@@ -1,0 +1,11 @@
+{
+  "_comment": "示例：键是题号，值按控件类型自动路由。复制为 my-answers.json 后修改。",
+  "1": "CEDAB",
+  "2": "sleepy|fall asleep|awake|get around|before",
+  "3": "pieces|bread",
+  "14": "D",
+  "16": "ACD",
+  "24": "true",
+  "29": "false|true|true|false",
+  "30": "D|B|C"
+}
