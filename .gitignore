@@ -1,0 +1,17 @@
+node_modules/
+*.log
+.DS_Store
+Thumbs.db
+
+# 本地运行产物（不要提交）
+exam_extract.json
+exam_extract.txt
+ex_detail.txt
+exam_fill_log.json
+raw.json
+answers.local.json
+*.local.json
+cookies*.json
+*.db
+*.sqlite
+.env
