@@ -57,7 +57,7 @@ xxt-exam-kit/
 ### 1. 让 Edge 可被调试
 
 ```powershell
-pwsh -File .\tools\edge-cdp.ps1
+powershell -ExecutionPolicy Bypass -File .\tools\edge-cdp.ps1
 # 看到  CDP OK Edg/1xx.x.x.x  即可
 ```
 
@@ -68,9 +68,9 @@ pwsh -File .\tools\edge-cdp.ps1
 常用参数：
 
 ```powershell
-pwsh -File .\tools\edge-cdp.ps1 -Port 9222 -LinkDir D:\edge_link -ProfileDir Default
-pwsh -File .\tools\edge-cdp.ps1 -NoKill          # 不关闭已有 Edge（自己保证它是可调试实例）
-pwsh -File .\tools\edge-cdp.ps1 -EdgePath "C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe"
+powershell -ExecutionPolicy Bypass -File .\tools\edge-cdp.ps1 -Port 9222 -LinkDir D:\edge_link -ProfileDir Default
+powershell -ExecutionPolicy Bypass -File .\tools\edge-cdp.ps1 -NoKill          # 不关闭已有 Edge（自己保证它是可调试实例）
+powershell -ExecutionPolicy Bypass -File .\tools\edge-cdp.ps1 -EdgePath "C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe"
 ```
 
 ### 2. 打开卷子，判断页面类型
